@@ -10,6 +10,7 @@ use Filament\Actions;
 use Filament\Forms;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ListRecords;
+use Illuminate\Support\Facades\Storage;
 use Maatwebsite\Excel\Facades\Excel;
 
 class ListProducts extends ListRecords
@@ -35,10 +36,43 @@ class ListProducts extends ListRecords
                         ->required(),
                 ])
                 ->action(function (array $data): void {
-                    Excel::import(new CatalogImport, $data['file']);
+                    // Excel::import(new CatalogImport, ...) no hacía nada:
+                    // CatalogImport trabaja con arrays y no implementa ninguna
+                    // interfaz de Laravel Excel, así que el archivo se
+                    // descartaba y el aviso de éxito salía igual.
+                    $ruta = Storage::disk('local')->path($data['file']);
+
+                    try {
+                        $resumen = CatalogImport::desdeArchivo($ruta);
+                    } catch (\Throwable $e) {
+                        Notification::make()
+                            ->danger()
+                            ->title('No se pudo importar el catálogo')
+                            ->body($e->getMessage())
+                            ->persistent()
+                            ->send();
+
+                        return;
+                    }
+
+                    $creados  = array_sum($resumen['created'] ?? []);
+                    $omitidos = array_sum($resumen['skipped'] ?? []);
+
+                    if ($creados === 0 && $omitidos === 0) {
+                        Notification::make()
+                            ->warning()
+                            ->title('El archivo no tenía datos para importar')
+                            ->body('Revisá que las hojas se llamen categorias, modelos, productos y composiciones, y que tengan filas debajo del encabezado.')
+                            ->persistent()
+                            ->send();
+
+                        return;
+                    }
 
                     Notification::make()
-                        ->success('Catálogo importado correctamente')
+                        ->success()
+                        ->title('Catálogo importado')
+                        ->body("{$creados} registro(s) cargado(s)" . ($omitidos > 0 ? ", {$omitidos} ya existían" : '.'))
                         ->send();
                 }),
 

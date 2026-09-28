@@ -17,6 +17,90 @@ use App\Models\TechnicalComposition;
  */
 class CatalogImport
 {
+    /** Hojas que se leen del archivo, en orden de dependencia. */
+    private const HOJAS = ['categorias', 'modelos', 'productos', 'composiciones'];
+
+    /**
+     * Lee un archivo de catálogo y lo importa.
+     *
+     * Esta clase trabaja con arrays, no con archivos: `Excel::import(new
+     * CatalogImport, $archivo)` no hace nada porque no implementa ninguna
+     * interfaz de Laravel Excel, y falla en silencio. Este método es el
+     * camino real desde el panel.
+     *
+     * Las hojas se toman por nombre, y si el archivo no las nombra se usan
+     * en el orden de la plantilla: hay quien rearma el archivo en otro
+     * programa y pierde los títulos.
+     */
+    public static function desdeArchivo(string $ruta): array
+    {
+        $libro = \PhpOffice\PhpSpreadsheet\IOFactory::load($ruta);
+        $datos = array_fill_keys(self::HOJAS, []);
+
+        foreach ($libro->getAllSheets() as $indice => $hoja) {
+            $nombre = strtolower(trim($hoja->getTitle()));
+
+            if (! in_array($nombre, self::HOJAS, true)) {
+                $nombre = self::HOJAS[$indice] ?? null;
+            }
+
+            if ($nombre === null) {
+                continue;
+            }
+
+            $datos[$nombre] = self::filasConEncabezado($hoja->toArray(null, true, false, false));
+        }
+
+        return (new self(
+            $datos['categorias'],
+            $datos['modelos'],
+            $datos['productos'],
+            $datos['composiciones'],
+        ))->import();
+    }
+
+    /**
+     * Convierte las filas de una hoja en arrays con clave, usando la primera
+     * fila como encabezado. Descarta las filas vacías y la fila de ejemplo
+     * que trae la plantilla, cuyos valores empiezan con "Ej:".
+     */
+    private static function filasConEncabezado(array $filas): array
+    {
+        $encabezado = array_map(
+            static fn ($c): string => strtolower(trim((string) $c)),
+            array_shift($filas) ?? []
+        );
+
+        if ($encabezado === []) {
+            return [];
+        }
+
+        $resultado = [];
+
+        foreach ($filas as $fila) {
+            $valores = array_map(static fn ($c) => is_string($c) ? trim($c) : $c, $fila);
+
+            if (implode('', array_map('strval', $valores)) === '') {
+                continue;
+            }
+
+            if (str_starts_with((string) ($valores[0] ?? ''), 'Ej:')) {
+                continue;
+            }
+
+            $asociativa = [];
+            foreach ($encabezado as $i => $clave) {
+                if ($clave !== '') {
+                    $asociativa[$clave] = $valores[$i] ?? null;
+                }
+            }
+
+            $resultado[] = $asociativa;
+        }
+
+        return $resultado;
+    }
+
     private array $categories;
     private array $models;
     private array $products;
