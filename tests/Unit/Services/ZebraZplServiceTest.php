@@ -270,17 +270,19 @@ class ZebraZplServiceTest extends TestCase
         // Separadores compactados: sin espacios vacíos entre secciones
         $this->assertStringContainsString('^FO15,140^GB730,2,2^FS', $zpl);
         $this->assertStringContainsString('^FO10,165^GB740,4,4^FS', $zpl);
-        $this->assertStringContainsString('^FO10,700^GB740,4,4^FS', $zpl);
+        // El bloque de marca subió arriba de la composición (orden Chaide):
+        // calidad(15) → marca(190) → separador(760) → composición(790).
+        $this->assertStringContainsString('^FO10,760^GB740,4,4^FS', $zpl);
         // Serial no longer in stickers — must NOT appear at sticker Y
         $this->assertStringNotContainsString('^FO15,15^A0N,13,13^FDN°: 2606-CR SE 090-V-00000016-1^FS', $zpl);
         // Tipo IV in sticker (y=15 + offset 20 = 35)
         $this->assertStringContainsString('^FO300,35^A0N,12,12^FDTipo IV: COL. RES^FS', $zpl);
-        $this->assertStringContainsString('^FO15,730^BQN,2,8^FDQA,http://108.174.152.179:8081/p/2606-CR%20SE%20090-V-00000016-1^FS', $zpl);
-        $this->assertStringContainsString('^FO735,730^A0R,16,16^FDNO DESPRENDER LA ETIQUETA^FS', $zpl);
+        $this->assertStringContainsString('^FO15,190^BQN,2,8^FDQA,http://108.174.152.179:8081/p/2606-CR%20SE%20090-V-00000016-1^FS', $zpl);
+        $this->assertStringContainsString('^FO735,190^A0R,16,16^FDNO DESPRENDER LA ETIQUETA^FS', $zpl);
 
         // El barcode no debe invadir la columna derecha (x >= 400) del bloque principal.
-        // Barcode at startY(730) + 330 = 1060
-        $this->assertStringContainsString('^FO15,1060^BY1', $zpl);
+        // Barcode at startY(190) + 330 = 520
+        $this->assertStringContainsString('^FO15,520^BY1', $zpl);
     }
 
     /** @test */
@@ -705,6 +707,68 @@ class ZebraZplServiceTest extends TestCase
         $this->assertStringContainsString('^GFA', $zpl);
 
         @unlink($logoAbsolute);
+    }
+
+    /**
+     * El cliente pidió la etiqueta con el mismo orden que usa la competencia:
+     * primero el control de calidad, después la marca con el QR y la garantía,
+     * y al final la composición. Antes la composición iba arriba y la marca
+     * abajo del todo.
+     *
+     * @test
+     */
+    public function the_brand_block_comes_before_the_composition(): void
+    {
+        $label = $this->createFullLabel();
+        $zpl   = $this->service->generateForLabel($label->fresh());
+
+        $calidad     = strpos($zpl, 'CONTROL DE CALIDAD');
+        $composicion = strpos($zpl, 'Informacion de Composicion');
+        $marca       = strpos($zpl, 'DONDE EMPIEZAN TUS');
+
+        $this->assertNotFalse($calidad, 'Falta el bloque de control de calidad');
+        $this->assertNotFalse($composicion, 'Falta el bloque de composición');
+        $this->assertNotFalse($marca, 'Falta el bloque de marca');
+
+        $this->assertLessThan($marca, $calidad, 'El control de calidad va primero');
+        $this->assertLessThan($composicion, $marca, 'La marca y el QR van antes de la composición');
+    }
+
+    /** @test */
+    public function the_label_shows_the_warranty_and_invites_to_scan(): void
+    {
+        $label = $this->createFullLabel();
+        $label->product->productModel->update(['warranty_years' => 8]);
+
+        $zpl = $this->service->generateForLabel($label->fresh());
+
+        $this->assertStringContainsString('GARANTIA DE 8 ANOS', $zpl, 'La garantía va destacada, como en la etiqueta de referencia');
+        $this->assertStringContainsString('Escanea el codigo QR', $zpl);
+        $this->assertStringContainsString('un anio adicional', $zpl, 'El incentivo por escanear que pidió el cliente');
+    }
+
+    /** @test */
+    public function the_label_prints_the_maximum_supported_weight(): void
+    {
+        $label = $this->createFullLabel();
+        $label->product->technicalComposition->update(['max_support_weight' => '160 lb / 73 kg']);
+
+        $zpl = $this->service->generateForLabel($label->fresh());
+
+        $this->assertStringContainsString('Peso Maximo', $zpl);
+        $this->assertStringContainsString('160 lb / 73 kg', $zpl);
+    }
+
+    /** @test */
+    public function the_quality_block_with_the_three_signatures_stays(): void
+    {
+        $label = $this->createFullLabel();
+        $zpl   = $this->service->generateForLabel($label->fresh());
+
+        // El cliente pidió expresamente conservarlo: es donde firma la planta.
+        $this->assertStringContainsString('Operador', $zpl);
+        $this->assertStringContainsString('Cerrador', $zpl);
+        $this->assertStringContainsString('Trazabilidad', $zpl);
     }
 
     /**

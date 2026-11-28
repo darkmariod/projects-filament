@@ -48,16 +48,18 @@ class ZebraZplRenderer
 
         $zpl->header(self::WIDTH_DOTS, self::HEIGHT_DOTS);
 
-        // Cada responsable ya lleva su propia línea de firma dentro del bloque
-        // de calidad, por eso no hay una fila de firmas suelta.
+        // Orden pedido por el cliente, igual al de la etiqueta de referencia:
+        // control de calidad arriba, después la marca con el QR y la garantía,
+        // y la composición al final. Cada responsable lleva su línea de firma
+        // dentro del bloque de calidad, por eso no hay una fila suelta.
         $this->buildQualityBlock($zpl, $data, 15);
         $zpl->box(self::MARGIN_X, 140, 730, 2, 2);
         $zpl->box(10, 165, 740, 4, 4);
 
-        $this->buildComposition($zpl, $data, 185);
-        $zpl->box(10, 700, 740, 4, 4);
+        $this->buildMainLabel($zpl, $data, 190);
+        $zpl->box(10, 760, 740, 4, 4);
 
-        $this->buildMainLabel($zpl, $data, 730);
+        $this->buildComposition($zpl, $data, 790);
 
         return $zpl->close();
     }
@@ -186,6 +188,15 @@ class ZebraZplRenderer
             $ry += 24;
         }
 
+        // Va junto a los resortes, como en la etiqueta de referencia: son los
+        // dos datos que el comprador mira para saber si el colchón le sirve.
+        if (!empty($data['maxSupportWeight'])) {
+            $zpl->text($rightX, $ry, 12, 'Peso Maximo de soporte:');
+            $ry += 18;
+            $zpl->text($rightX, $ry, 12, $data['maxSupportWeight']);
+            $ry += 24;
+        }
+
         $zpl->text($rightX, $ry, 14, 'Espuma Poliuretano:');
         $ry += 24;
 
@@ -251,7 +262,20 @@ class ZebraZplRenderer
         }
 
         $zpl->text($rightX, $ry, 12, 'DONDE EMPIEZAN TUS SUEÑOS');
-        $ry += 20;
+        $ry += 24;
+
+        // La garantía destacada y la invitación a escanear, como en la etiqueta
+        // de referencia: es lo que hace que el cliente final use el QR.
+        if (!empty($data['warrantyYears'])) {
+            $zpl->text($rightX, $ry, 26, "GARANTIA DE {$data['warrantyYears']} ANOS");
+            $ry += 34;
+        }
+
+        $zpl->text($rightX, $ry, 12, 'Escanea el codigo QR, activa tu');
+        $ry += 17;
+        $zpl->text($rightX, $ry, 12, 'garantia y recibe un anio adicional.');
+        $ry += 24;
+
         $zpl->box($rightX, $ry, 340, 2, 2);
         $ry += 18;
         $zpl->text($rightX, $ry, 18, 'CONTROL DE CALIDAD');
@@ -386,6 +410,8 @@ class ZebraZplRenderer
             'warrantyText'        => $model->warranty_years
                 ? "Garantía: {$model->warranty_years} años"
                 : '',
+            'warrantyYears'       => $model->warranty_years ?? null,
+            'maxSupportWeight'    => $this->sanitize($composition->max_support_weight ?? ''),
             'image'               => $product->image ?? null,
             'category_logo'       => $model->category->logo ?? null,
             // Traceability fields
