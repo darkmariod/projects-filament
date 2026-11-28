@@ -145,8 +145,8 @@ class CatalogImportTest extends TestCase
                 ['Imperial', 'Imperial 105', 'IMP-105', '7890000123', '105x190x25', 'Clase C', '1 1/2'],
             ],
             'composiciones' => [
-                ['codigo_producto', 'cover_material', 'springs', 'conservation_instructions', 'inen_standard', 'website'],
-                ['IMP-105', 'Tela jacquard', 'Bonell 234', 'Rotar cada tres meses', 'NTE INEN 2035', 'www.paraiso.com.ec'],
+                ['codigo_producto', 'cover_material', 'springs', 'max_support_weight', 'conservation_instructions', 'inen_standard', 'website'],
+                ['IMP-105', 'Tela jacquard', 'Bonell 234', '160 lb / 73 kg', 'Rotar cada tres meses', 'NTE INEN 2035', 'www.paraiso.com.ec'],
             ],
         ]);
 
@@ -162,6 +162,7 @@ class CatalogImportTest extends TestCase
             'conservation_instructions' => 'Rotar cada tres meses',
             'inen_standard'             => 'NTE INEN 2035',
             'website'                   => 'www.paraiso.com.ec',
+            'max_support_weight'        => '160 lb / 73 kg',
         ]);
     }
 
@@ -246,6 +247,7 @@ class CatalogImportTest extends TestCase
             'website',
             'legal_text',
             'support_material',
+            'max_support_weight',
         ];
 
         foreach ($queLaEtiquetaImprime as $campo) {

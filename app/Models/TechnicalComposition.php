@@ -13,6 +13,7 @@ class TechnicalComposition extends Model
         'product_family',
         'cover_material',
         'springs',
+        'max_support_weight',
         'foam_description',
         'support_material',
         'general_composition',

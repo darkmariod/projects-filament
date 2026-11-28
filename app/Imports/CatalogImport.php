@@ -264,6 +264,7 @@ class CatalogImport
                 'commercial_name'            => $row['commercial_name'] ?? '',
                 'cover_material'             => $row['cover_material'] ?? null,
                 'springs'                    => $row['springs'] ?? null,
+                'max_support_weight'         => $row['max_support_weight'] ?? null,
                 'foam_description'           => $row['foam_description'] ?? null,
                 'support_material'           => $row['support_material'] ?? null,
                 'conservation_instructions'  => $row['conservation_instructions'] ?? null,

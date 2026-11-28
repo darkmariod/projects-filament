@@ -103,6 +103,12 @@ class TechnicalCompositionResource extends Resource
                             ->nullable()
                             ->maxLength(255),
 
+                        Forms\Components\TextInput::make('max_support_weight')
+                            ->label('Peso máximo que soporta')
+                            ->helperText('Se imprime junto a los resortes en la etiqueta. Ej: 160 lb / 73 kg')
+                            ->nullable()
+                            ->maxLength(100),
+
                         Forms\Components\TextInput::make('foam_description')
                             ->label('Espuma')
                             ->nullable()
